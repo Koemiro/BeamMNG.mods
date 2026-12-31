@@ -940,4 +940,20 @@ input[type="range"] {
   transform: translateX(-50%) translateY(0);
 }
 
+/* ===== AUTO-UPDATE BANNER ===== */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 15px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent1) 18%, rgba(16, 20, 32, 0.92)), color-mix(in srgb, var(--accent2) 18%, rgba(16, 20, 32, 0.92)));
+  border: 1px solid color-mix(in srgb, var(--accent1) 70%, var(--accent2));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent1) 24%, transparent);
+}
+.update-info { flex: 1; min-width: 0; }
+.update-title { font-weight: 700; font-size: 13.5px; margin-bottom: 2px; }
+
 .hidden { display: none !important; }

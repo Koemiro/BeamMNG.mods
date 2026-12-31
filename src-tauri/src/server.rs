@@ -1,5 +1,6 @@
 use crate::beamng::{self, CATEGORIES, ORDERS};
 use crate::mod_manager::{self, ModMeta};
+use crate::updater;
 use once_cell::sync::Lazy;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -340,6 +341,20 @@ fn handle_request(mut req: Request) {
             mod_manager::open_github();
             send_json(req, 200, &serde_json::json!({ "ok": true }));
         }
+        (Method::Get, "/api/update/check") => match updater::check_for_updates() {
+            Ok(info) => send_json(req, 200, &info),
+            Err(e) => send_error(req, 400, e),
+        },
+        (Method::Post, "/api/update/start") => {
+            let body = read_json_body(&mut req);
+            let url = body.get("assetUrl").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let ver = body.get("version").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            match updater::start_self_update(url, ver) {
+                Ok(p) => send_json(req, 202, &p),
+                Err(e) => send_error(req, 400, e),
+            }
+        }
+        (Method::Get, "/api/update/progress") => send_json(req, 200, &updater::get_progress()),
         (Method::Post, "/api/launch") => {
             let body = read_json_body(&mut req);
             let mode = body.get("mode").and_then(|v| v.as_str());

@@ -742,6 +742,94 @@ function bindEvents() {
   $('#btnOpenGitHub').addEventListener('click', openGh);
   $('#btnOpenGitHubSettings').addEventListener('click', openGh);
 
+  // --- In-app Auto-Updater ---
+  let pendingUpdate = null;
+  let updatePollTimer = null;
+
+  const checkUpdates = async (silent = false) => {
+    const statusEl = $('#updateStatusText');
+    if (statusEl && !silent) statusEl.textContent = 'Проверка обновлений на GitHub…';
+    try {
+      const info = await api('/api/update/check');
+      if (statusEl) {
+        statusEl.textContent = info.hasUpdate
+          ? `Доступна новая версия: ${info.latestVersion} (у вас ${info.currentVersion})`
+          : `У вас актуальная версия (${info.currentVersion})`;
+      }
+      if (info.hasUpdate && info.assetUrl) {
+        pendingUpdate = info;
+        $('#updateTitle').textContent = `Доступно обновление ${info.latestVersion}`;
+        $('#updateSub').textContent = `Текущая: ${info.currentVersion} · Размер: ${formatBytes(info.assetSize)}. Скачается и установится автоматически.`;
+        $('#updateBanner').classList.remove('hidden');
+        $('#btnDoUpdate').disabled = false;
+        $('#btnDoUpdate').textContent = 'Обновить';
+        $('#updateProgressWrap').classList.add('hidden');
+      } else if (!silent) {
+        toast(info.hasUpdate ? `Вышла ${info.latestVersion}, но готового .exe в релизе нет — откройте GitHub.` : `У вас последняя версия (${info.currentVersion})`, 'ok');
+      }
+    } catch (err) {
+      if (statusEl && !silent) statusEl.textContent = `Ошибка проверки: ${err.message}`;
+      if (!silent) toast(`Ошибка проверки обновлений: ${err.message}`, 'err');
+    }
+  };
+
+  const pollUpdateProgress = () => {
+    if (updatePollTimer) return;
+    const tick = async () => {
+      try {
+        const p = await api('/api/update/progress');
+        const pct = p.total > 0 ? Math.min(100, Math.round((p.downloaded / p.total) * 100)) : 10;
+        $('#updateProgressWrap').classList.remove('hidden');
+        $('#updateProgressFill').style.width = `${pct}%`;
+
+        if (p.status === 'downloading') {
+          $('#updateSub').textContent = `Загрузка ${p.version}… ${formatBytes(p.downloaded)}${p.total ? ` / ${formatBytes(p.total)} (${pct}%)` : ''}`;
+          updatePollTimer = setTimeout(tick, 350);
+        } else if (p.status === 'applying' || p.status === 'done') {
+          $('#updateProgressFill').style.width = '100%';
+          $('#updateSub').textContent = 'Применяю обновление и перезапускаю BeamMNG.Mods…';
+          updatePollTimer = null;
+        } else if (p.status === 'error') {
+          $('#updateSub').textContent = `Ошибка обновления: ${p.error}`;
+          $('#btnDoUpdate').disabled = false;
+          $('#btnDoUpdate').textContent = 'Повторить';
+          toast(`Ошибка обновления: ${p.error}`, 'err');
+          updatePollTimer = null;
+        } else {
+          updatePollTimer = null;
+        }
+      } catch {
+        updatePollTimer = null;
+      }
+    };
+    tick();
+  };
+
+  $('#btnCheckUpdates').addEventListener('click', () => checkUpdates(false));
+  $('#btnDismissUpdate').addEventListener('click', () => $('#updateBanner').classList.add('hidden'));
+  $('#btnDoUpdate').addEventListener('click', async () => {
+    if (!pendingUpdate || !pendingUpdate.assetUrl) return;
+    try {
+      $('#btnDoUpdate').disabled = true;
+      $('#btnDoUpdate').textContent = 'Загрузка…';
+      await api('/api/update/start', {
+        method: 'POST',
+        body: JSON.stringify({
+          assetUrl: pendingUpdate.assetUrl,
+          version: pendingUpdate.latestVersion,
+        }),
+      });
+      pollUpdateProgress();
+    } catch (err) {
+      $('#btnDoUpdate').disabled = false;
+      $('#btnDoUpdate').textContent = 'Обновить';
+      toast(err.message, 'err');
+    }
+  });
+
+  // Silent background check shortly after launch
+  setTimeout(() => checkUpdates(true), 2500);
+
   $('#btnAutodetect').addEventListener('click', async () => {
     try {
       const data = await api('/api/config/autodetect', { method: 'POST' });

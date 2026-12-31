@@ -14,7 +14,7 @@
       <div class="titlebar-brand">
         <img src="logo.png" alt="" class="titlebar-icon" />
         <span class="titlebar-name">BeamMNG.Mods</span>
-        <span class="titlebar-ver">V1.2</span>
+        <span class="titlebar-ver">V1.3</span>
       </div>
       <div class="titlebar-controls">
         <button class="win-btn win-btn-gh" id="btnOpenGitHub" title="Открыть GitHub проекта">GitHub ↗</button>
@@ -75,6 +75,21 @@
 
     <!-- Main content -->
     <main class="main">
+      <!-- Auto-update banner (shown when a newer GitHub release is available) -->
+      <div class="update-banner hidden" id="updateBanner">
+        <div class="update-info">
+          <div class="update-title" id="updateTitle">Доступно обновление</div>
+          <div class="muted" id="updateSub">Проверка…</div>
+          <div class="progress hidden" id="updateProgressWrap">
+            <div class="progress-fill" id="updateProgressFill" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="actions-row">
+          <button class="btn btn-primary btn-sm" id="btnDoUpdate">Обновить</button>
+          <button class="btn btn-secondary btn-sm" id="btnDismissUpdate">Позже</button>
+        </div>
+      </div>
+
       <!-- CATALOG VIEW -->
       <section class="view active" id="view-catalog">
         <header class="topbar">
@@ -328,8 +343,10 @@
               <button class="btn btn-secondary" id="btnOpenModsSettings">Папка mods</button>
               <button class="btn btn-secondary" id="btnOpenDisabled">Папка mods_disabled</button>
               <button class="btn btn-secondary" id="btnOpenConfig">Папка настроек</button>
-              <button class="btn btn-primary" id="btnOpenGitHubSettings">GitHub проекта ↗</button>
+              <button class="btn btn-primary" id="btnCheckUpdates">Проверить обновления</button>
+              <button class="btn btn-secondary" id="btnOpenGitHubSettings">GitHub проекта ↗</button>
             </div>
+            <div class="muted" id="updateStatusText" style="margin-top:4px">Текущая версия: V1.3</div>
           </div>
         </div>
       </section>

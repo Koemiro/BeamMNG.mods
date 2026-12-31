@@ -3,6 +3,7 @@
 mod beamng;
 mod mod_manager;
 mod server;
+mod updater;
 mod zip_scanner;
 
 use once_cell::sync::OnceCell;
