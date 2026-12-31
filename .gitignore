@@ -1,0 +1,19 @@
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+
+# Local release outputs (uploaded to GitHub Releases instead)
+release/
+
+# Local user data & settings
+data/
+*.downloading
+
+# Node artifacts (optional legacy dev server)
+node_modules/
+
+# OS / Editor
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

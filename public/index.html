@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BeamMNG.Mods</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="window-frame" id="windowFrame">
+    <!-- Custom frameless titlebar -->
+    <div class="titlebar" id="titlebar">
+      <div class="titlebar-brand">
+        <img src="logo.png" alt="" class="titlebar-icon" />
+        <span class="titlebar-name">BeamMNG.Mods</span>
+        <span class="titlebar-ver">v0.2</span>
+      </div>
+      <div class="titlebar-controls">
+        <button class="win-btn" id="btnWinMin" title="Свернуть">—</button>
+        <button class="win-btn" id="btnWinMax" title="Развернуть">□</button>
+        <button class="win-btn close" id="btnWinClose" title="Закрыть">×</button>
+      </div>
+    </div>
+
+    <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-logo" src="logo.png" alt="BeamMNG.Mods" />
+        <div>
+          <div class="brand-title">BeamMNG.Mods</div>
+          <div class="brand-sub">Менеджер модов</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-view="catalog">
+          <span class="nav-icon">◈</span> Каталог
+        </button>
+        <button class="nav-btn" data-view="installed">
+          <span class="nav-icon">▦</span> Установленные
+          <span class="nav-badge" id="installedCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="profiles">
+          <span class="nav-icon">▤</span> Профили
+        </button>
+        <button class="nav-btn" data-view="conflicts">
+          <span class="nav-icon">⚠</span> Конфликты
+        </button>
+        <button class="nav-btn" data-view="downloads">
+          <span class="nav-icon">↓</span> Загрузки
+          <span class="nav-badge accent hidden" id="dlCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <span class="nav-icon">⚙</span> Настройки
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="active-profile-box">
+          <div class="label">Активный профиль</div>
+          <div class="value" id="sidebarProfile">Основной</div>
+        </div>
+        <button class="btn-play" id="btnLaunch">
+          <span>▶</span> Играть
+        </button>
+        <div class="launch-sub-actions">
+          <button class="btn-ghost-sm" id="btnLaunchMp" title="Запустить BeamMP">BeamMP</button>
+          <button class="btn-ghost-sm" id="btnQuickCache" title="Очистить кэш игры">Кэш</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main">
+      <!-- CATALOG VIEW -->
+      <section class="view active" id="view-catalog">
+        <header class="topbar">
+          <div class="search-wrap">
+            <input type="text" id="catalogSearch" placeholder="Поиск модов на beamng.com/resources…" />
+            <button class="btn btn-primary" id="btnSearch">Найти</button>
+            <button class="btn btn-secondary hidden" id="btnClearSearch">Сброс</button>
+          </div>
+          <select id="catalogOrder" class="select"></select>
+        </header>
+
+        <div class="chips" id="categoryChips"></div>
+        <div class="status-line" id="catalogStatus"></div>
+
+        <div class="mod-grid" id="catalogGrid"></div>
+
+        <div class="pagination" id="catalogPagination">
+          <button class="btn btn-secondary" id="btnPrevPage">← Назад</button>
+          <span id="pageInfo">Стр. 1</span>
+          <button class="btn btn-secondary" id="btnNextPage">Вперёд →</button>
+        </div>
+      </section>
+
+      <!-- INSTALLED VIEW -->
+      <section class="view" id="view-installed">
+        <header class="topbar">
+          <div>
+            <h1>Установленные моды</h1>
+            <div class="muted" id="installedSummary">Загрузка…</div>
+          </div>
+          <div class="actions-row">
+            <input type="text" id="installedFilter" class="input-sm" placeholder="Фильтр по названию…" />
+            <button class="btn btn-secondary" id="btnOpenMods">Открыть папку mods</button>
+            <button class="btn btn-secondary" id="btnRefreshInstalled">Обновить</button>
+          </div>
+        </header>
+
+        <div class="table-list" id="installedList"></div>
+      </section>
+
+      <!-- PROFILES VIEW -->
+      <section class="view" id="view-profiles">
+        <header class="topbar">
+          <div>
+            <h1>Профили модов</h1>
+            <div class="muted">Переключение наборов без копирования гигабайт (перемещение между mods и mods_disabled)</div>
+          </div>
+        </header>
+
+        <div class="card create-profile-card">
+          <input type="text" id="newProfileName" placeholder="Название нового профиля (напр. Дрифт, BeamMP, Реализм)…" />
+          <label class="checkbox-label">
+            <input type="checkbox" id="newProfileCopy" checked />
+            Скопировать текущие включённые моды
+          </label>
+          <button class="btn btn-primary" id="btnCreateProfile">Создать профиль</button>
+        </div>
+
+        <div class="profiles-grid" id="profilesGrid"></div>
+      </section>
+
+      <!-- CONFLICTS VIEW -->
+      <section class="view" id="view-conflicts">
+        <header class="topbar">
+          <div>
+            <h1>Анализатор конфликтов</h1>
+            <div class="muted">Читает содержимое всех включённых .zip без распаковки и ищет пересекающиеся пути</div>
+          </div>
+          <button class="btn btn-primary" id="btnScanConflicts">Сканировать моды</button>
+        </header>
+
+        <div id="conflictsResult" class="card empty-state">
+          Нажмите «Сканировать моды», чтобы проверить включённые архивы на перезапись файлов.
+        </div>
+      </section>
+
+      <!-- DOWNLOADS VIEW -->
+      <section class="view" id="view-downloads">
+        <header class="topbar">
+          <div>
+            <h1>Загрузки</h1>
+            <div class="muted">Прямое скачивание с beamng.com в папку mods</div>
+          </div>
+          <button class="btn btn-secondary" id="btnRefreshDownloads">Обновить</button>
+        </header>
+
+        <div id="downloadsList" class="table-list"></div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section class="view" id="view-settings">
+        <header class="topbar">
+          <div>
+            <h1>Настройки</h1>
+            <div class="muted">Простая настройка путей (Steam и без Steam), неоновый контур, градиент и прозрачность</div>
+          </div>
+          <div class="actions-row">
+            <button class="btn btn-primary" id="btnSaveConfig">Сохранить всё</button>
+          </div>
+        </header>
+
+        <div class="settings-grid">
+          <!-- Paths & Launch -->
+          <div class="card settings-card">
+            <div class="card-head">
+              <h2>Пути и запуск игры</h2>
+              <button class="btn btn-secondary btn-sm" id="btnAutodetect">Автопоиск</button>
+            </div>
+
+            <div class="field">
+              <label>Пользовательская папка BeamNG.drive (где лежит mods)</label>
+              <div class="input-with-btn">
+                <input type="text" id="cfgUserDir" placeholder="C:\Users\...\AppData\Local\BeamNG.drive\0.35" />
+                <button class="btn btn-secondary btn-sm" id="btnPickUserDir">Выбрать…</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Режим запуска</label>
+              <div class="seg-group" id="launchModeGroup">
+                <button class="seg-btn active" data-mode="steam">Steam</button>
+                <button class="seg-btn" data-mode="exe">Прямой .exe (без Steam / portable)</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Файл игры (BeamNG.drive.exe или Bin64\BeamNG.drive.x64.exe)</label>
+              <div class="input-with-btn">
+                <input type="text" id="cfgGameExe" placeholder="C:\Games\BeamNG.drive\BeamNG.drive.exe" />
+                <button class="btn btn-secondary btn-sm" id="btnPickGameExe">Выбрать…</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>BeamMP-Launcher.exe (опционально)</label>
+              <div class="input-with-btn">
+                <input type="text" id="cfgBeammpExe" placeholder="C:\Users\...\BeamMP-Launcher\BeamMP-Launcher.exe" />
+                <button class="btn btn-secondary btn-sm" id="btnPickBeammpExe">Выбрать…</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Аргументы запуска (для прямого .exe)</label>
+              <input type="text" id="cfgLaunchArgs" placeholder="напр. -gfx dx11 -nouserpath" />
+              <div class="mini-chips">
+                <button class="mini-chip" data-arg="-gfx dx11">-gfx dx11</button>
+                <button class="mini-chip" data-arg="-gfx vulkan">-gfx vulkan</button>
+                <button class="mini-chip" data-arg="-safe">-safe</button>
+                <button class="mini-chip" data-arg="-nouserpath">-nouserpath</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Appearance / Neon / Gradient / Transparency -->
+          <div class="card settings-card">
+            <div class="card-head">
+              <h2>Оформление и неон</h2>
+              <button class="btn btn-secondary btn-sm" id="btnResetTheme">Сброс</button>
+            </div>
+
+            <div class="field">
+              <label>Готовые градиенты</label>
+              <div class="preset-grid" id="themePresets"></div>
+            </div>
+
+            <div class="field">
+              <label>Свой градиент (между двумя цветами)</label>
+              <div class="color-row">
+                <label class="color-picker">
+                  <input type="color" id="cfgAccent1" value="#ff6b1a" />
+                  <span>Цвет 1</span>
+                </label>
+                <button class="btn btn-secondary btn-sm" id="btnSwapColors" title="Поменять местами">⇄</button>
+                <label class="color-picker">
+                  <input type="color" id="cfgAccent2" value="#a855f7" />
+                  <span>Цвет 2</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="slider-head">
+                <label>Прозрачность окна</label>
+                <span id="valBgOpacity">88%</span>
+              </div>
+              <input type="range" id="cfgBgOpacity" min="45" max="100" value="88" />
+            </div>
+
+            <div class="field toggle-row">
+              <label>Неоновый контур окна</label>
+              <label class="switch">
+                <input type="checkbox" id="cfgNeonEnabled" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="field">
+              <div class="slider-head">
+                <label>Яркость свечения</label>
+                <span id="valNeonIntensity">70%</span>
+              </div>
+              <input type="range" id="cfgNeonIntensity" min="0" max="100" value="70" />
+            </div>
+
+            <div class="two-col">
+              <div class="field">
+                <div class="slider-head">
+                  <label>Толщина рамки</label>
+                  <span id="valNeonWidth">2 px</span>
+                </div>
+                <input type="range" id="cfgNeonWidth" min="1" max="4" value="2" />
+              </div>
+              <div class="field">
+                <div class="slider-head">
+                  <label>Скругление углов</label>
+                  <span id="valCornerRadius">16 px</span>
+                </div>
+                <input type="range" id="cfgCornerRadius" min="0" max="24" value="16" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Maintenance -->
+          <div class="card settings-card maintenance-card">
+            <div class="card-head">
+              <h2>Обслуживание и папки</h2>
+            </div>
+            <div class="actions-row">
+              <button class="btn btn-danger" id="btnClearCache">Очистить кэш (temp)</button>
+              <button class="btn btn-secondary" id="btnOpenModsSettings">Папка mods</button>
+              <button class="btn btn-secondary" id="btnOpenDisabled">Папка mods_disabled</button>
+              <button class="btn btn-secondary" id="btnOpenConfig">Папка настроек</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  </div>
+
+  <!-- Mod Detail Modal -->
+  <div class="modal-backdrop hidden" id="modModal">
+    <div class="modal">
+      <button class="modal-close" id="modalClose">×</button>
+      <div id="modalBody" class="modal-body">Загрузка…</div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toasts" id="toasts"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
