@@ -738,6 +738,9 @@ function bindEvents() {
   $('#btnWinMin').addEventListener('click', () => api('/api/window/minimize', { method: 'POST' }).catch(() => {}));
   $('#btnWinMax').addEventListener('click', () => api('/api/window/toggle-maximize', { method: 'POST' }).catch(() => {}));
   $('#btnWinClose').addEventListener('click', () => api('/api/window/close', { method: 'POST' }).catch(() => {}));
+  const openGh = () => api('/api/open-github', { method: 'POST' }).catch(() => {});
+  $('#btnOpenGitHub').addEventListener('click', openGh);
+  $('#btnOpenGitHubSettings').addEventListener('click', openGh);
 
   $('#btnAutodetect').addEventListener('click', async () => {
     try {

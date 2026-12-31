@@ -171,7 +171,91 @@ fn write_json<T: Serialize>(path: &Path, value: &T) {
     }
 }
 
+pub fn normalize_user_dir(raw: &str) -> String {
+    let trimmed = raw.trim().trim_end_matches(&['\\', '/'][..]);
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let p = Path::new(trimmed);
+    // If user accidentally picked the "mods" folder itself, step up one level so we never write to mods\mods
+    if p.file_name()
+        .map(|n| n.to_string_lossy().eq_ignore_ascii_case("mods"))
+        .unwrap_or(false)
+    {
+        if let Some(parent) = p.parent() {
+            return parent.to_string_lossy().to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
+fn read_user_path_from_startup_ini(game_dir: &Path) -> Option<String> {
+    let ini = game_dir.join("startup.ini");
+    let content = fs::read_to_string(ini).ok()?;
+    for line in content.lines() {
+        let t = line.trim();
+        if t.starts_with(';') || t.starts_with('#') {
+            continue;
+        }
+        if let Some((k, v)) = t.split_once('=') {
+            if k.trim().eq_ignore_ascii_case("UserPath") {
+                let val = v.trim().trim_matches('"');
+                if !val.is_empty() {
+                    let p = PathBuf::from(val);
+                    let resolved = if p.is_absolute() { p } else { game_dir.join(p) };
+                    if resolved.exists() {
+                        return Some(resolved.to_string_lossy().to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn detect_user_dir_from_exe(exe_path: &str) -> Option<String> {
+    if exe_path.is_empty() {
+        return None;
+    }
+    let mut dir = Path::new(exe_path).parent()?;
+    // Handle Bin64\BeamNG.drive.x64.exe -> step up to game root
+    if dir
+        .file_name()
+        .map(|n| {
+            let s = n.to_string_lossy().to_lowercase();
+            s == "bin64" || s == "bin32"
+        })
+        .unwrap_or(false)
+    {
+        if let Some(parent) = dir.parent() {
+            dir = parent;
+        }
+    }
+    if let Some(from_ini) = read_user_path_from_startup_ini(dir) {
+        return Some(from_ini);
+    }
+    for sub in ["userfolder", "user", "UserData"] {
+        let candidate = dir.join(sub);
+        if candidate.join("mods").exists() || candidate.exists() {
+            if candidate.join("mods").exists() {
+                return Some(candidate.to_string_lossy().to_string());
+            }
+        }
+    }
+    if dir.join("mods").exists() {
+        return Some(dir.to_string_lossy().to_string());
+    }
+    None
+}
+
 pub fn detect_beamng_user_dir() -> String {
+    // 1. Check next to detected game exe (portable / standalone / custom startup.ini)
+    let exe = detect_beamng_exe();
+    if let Some(from_exe) = detect_user_dir_from_exe(&exe) {
+        return normalize_user_dir(&from_exe);
+    }
+
+    // 2. Standard BeamNG user folders (%LOCALAPPDATA%\BeamNG.drive\<ver>, Documents, etc.)
     let mut candidates = Vec::new();
     if let Some(local) = dirs::data_local_dir() {
         candidates.push(local.join("BeamNG.drive"));
@@ -284,7 +368,7 @@ pub fn get_config() -> Config {
 pub fn save_config_patch(patch: serde_json::Value) -> Config {
     let mut cfg = get_config();
     if let Some(v) = patch.get("userDir").and_then(|x| x.as_str()) {
-        cfg.user_dir = v.trim().to_string();
+        cfg.user_dir = normalize_user_dir(v);
     }
     if let Some(v) = patch.get("gameExe").and_then(|x| x.as_str()) {
         cfg.game_exe = v.trim().to_string();
@@ -442,6 +526,10 @@ pub fn list_installed_mods() -> InstalledResponse {
     };
 
     scan_dir(&paths.mods_dir, true);
+    let repo_dir = PathBuf::from(&paths.mods_dir).join("repo");
+    if repo_dir.exists() {
+        scan_dir(&repo_dir.to_string_lossy(), true);
+    }
     scan_dir(&paths.disabled_dir, false);
 
     mods.sort_by(|a, b| b.enabled.cmp(&a.enabled).then_with(|| a.title.cmp(&b.title)));
@@ -466,7 +554,13 @@ pub fn toggle_mod(filename: &str, enabled: bool) -> Result<serde_json::Value, St
     fs::create_dir_all(&paths.mods_dir).map_err(|e| e.to_string())?;
     fs::create_dir_all(&paths.disabled_dir).map_err(|e| e.to_string())?;
 
-    let from = PathBuf::from(if enabled { &paths.disabled_dir } else { &paths.mods_dir }).join(&safe);
+    let from = if enabled {
+        PathBuf::from(&paths.disabled_dir).join(&safe)
+    } else {
+        let p_main = PathBuf::from(&paths.mods_dir).join(&safe);
+        let p_repo = PathBuf::from(&paths.mods_dir).join("repo").join(&safe);
+        if p_main.exists() { p_main } else { p_repo }
+    };
     let to = PathBuf::from(if enabled { &paths.mods_dir } else { &paths.disabled_dir }).join(&safe);
 
     if to.exists() && !from.exists() {
@@ -502,15 +596,14 @@ pub fn delete_mod(filename: &str) -> Result<serde_json::Value, String> {
         return Err("Не указана папка BeamNG.drive".to_string());
     }
     let p1 = PathBuf::from(&paths.mods_dir).join(&safe);
-    let p2 = PathBuf::from(&paths.disabled_dir).join(&safe);
+    let p2 = PathBuf::from(&paths.mods_dir).join("repo").join(&safe);
+    let p3 = PathBuf::from(&paths.disabled_dir).join(&safe);
     let mut removed = false;
-    if p1.exists() {
-        fs::remove_file(&p1).map_err(|e| e.to_string())?;
-        removed = true;
-    }
-    if p2.exists() {
-        fs::remove_file(&p2).map_err(|e| e.to_string())?;
-        removed = true;
+    for p in [p1, p2, p3] {
+        if p.exists() {
+            fs::remove_file(&p).map_err(|e| e.to_string())?;
+            removed = true;
+        }
     }
     if !removed {
         return Err(format!("Файл не найден: {}", safe));
@@ -704,6 +797,14 @@ pub fn open_folder(target: &str) -> Result<serde_json::Value, String> {
     let _ = fs::create_dir_all(&dir);
     let _ = Command::new("explorer.exe").arg(&dir).spawn();
     Ok(serde_json::json!({ "opened": dir }))
+}
+
+pub fn open_github() {
+    let mut cmd = Command::new("cmd.exe");
+    cmd.args(["/c", "start", "", "https://github.com/Koemiro/BeamMNG.mods"]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let _ = cmd.spawn();
 }
 
 pub fn launch_game(mode: Option<&str>) -> Result<serde_json::Value, String> {

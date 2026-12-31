@@ -336,6 +336,10 @@ fn handle_request(mut req: Request) {
             }
             send_json(req, 200, &serde_json::json!({ "ok": true }));
         }
+        (Method::Post, "/api/open-github") => {
+            mod_manager::open_github();
+            send_json(req, 200, &serde_json::json!({ "ok": true }));
+        }
         (Method::Post, "/api/launch") => {
             let body = read_json_body(&mut req);
             let mode = body.get("mode").and_then(|v| v.as_str());
