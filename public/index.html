@@ -14,7 +14,7 @@
       <div class="titlebar-brand">
         <img src="logo.png" alt="" class="titlebar-icon" />
         <span class="titlebar-name">BeamMNG.Mods</span>
-        <span class="titlebar-ver">V1.1</span>
+        <span class="titlebar-ver">V1.2</span>
       </div>
       <div class="titlebar-controls">
         <button class="win-btn win-btn-gh" id="btnOpenGitHub" title="Открыть GitHub проекта">GitHub ↗</button>
@@ -181,19 +181,28 @@
           <div class="card settings-card">
             <div class="card-head">
               <h2>Пути и запуск игры</h2>
-              <button class="btn btn-secondary btn-sm" id="btnAutodetect">Автопоиск</button>
+              <div class="actions-row" style="gap:6px">
+                <span class="help-badge" data-tip="Ищет папку BeamNG.drive в %LOCALAPPDATA%\BeamNG\BeamNG.drive\current, %LOCALAPPDATA%\BeamNG.drive\0.3x, %APPDATA%, Документах, Steam libraryfolders.vdf, startup.ini и популярных папках на дисках C–G.">?</span>
+                <button class="btn btn-secondary btn-sm" id="btnAutodetect">Автопоиск</button>
+              </div>
             </div>
 
             <div class="field">
-              <label>Пользовательская папка BeamNG.drive (где лежит mods)</label>
+              <label class="label-with-tip">
+                <span>Пользовательская папка BeamNG.drive (где лежит mods)</span>
+                <span class="help-badge" data-tip="В BeamNG 0.35+ обычно %LOCALAPPDATA%\BeamNG\BeamNG.drive\current. В старых версиях: %LOCALAPPDATA%\BeamNG.drive\0.3x или Документы\BeamNG.drive. Можно выбрать и саму папку mods — программа сама нормализует путь.">?</span>
+              </label>
               <div class="input-with-btn">
-                <input type="text" id="cfgUserDir" placeholder="C:\Users\...\AppData\Local\BeamNG.drive\0.35" />
+                <input type="text" id="cfgUserDir" placeholder="C:\Users\...\AppData\Local\BeamNG\BeamNG.drive\current" />
                 <button class="btn btn-secondary btn-sm" id="btnPickUserDir">Выбрать…</button>
               </div>
             </div>
 
             <div class="field">
-              <label>Режим запуска</label>
+              <label class="label-with-tip">
+                <span>Режим запуска</span>
+                <span class="help-badge" data-tip="Выберите Steam для лицензии через steam://rungameid/284160, или «Прямой .exe» для standalone/portable/пиратской версии без Steam.">?</span>
+              </label>
               <div class="seg-group" id="launchModeGroup">
                 <button class="seg-btn active" data-mode="steam">Steam</button>
                 <button class="seg-btn" data-mode="exe">Прямой .exe (без Steam / portable)</button>
@@ -201,7 +210,10 @@
             </div>
 
             <div class="field">
-              <label>Файл игры (BeamNG.drive.exe или Bin64\BeamNG.drive.x64.exe)</label>
+              <label class="label-with-tip">
+                <span>Файл игры (BeamNG.drive.exe или Bin64\BeamNG.drive.x64.exe)</span>
+                <span class="help-badge" data-tip="Укажите главный exe в папке с игрой. Для запуска без лаунчера можно выбрать Bin64\BeamNG.drive.x64.exe.">?</span>
+              </label>
               <div class="input-with-btn">
                 <input type="text" id="cfgGameExe" placeholder="C:\Games\BeamNG.drive\BeamNG.drive.exe" />
                 <button class="btn btn-secondary btn-sm" id="btnPickGameExe">Выбрать…</button>
@@ -209,7 +221,10 @@
             </div>
 
             <div class="field">
-              <label>BeamMP-Launcher.exe (опционально)</label>
+              <label class="label-with-tip">
+                <span>BeamMP-Launcher.exe (опционально)</span>
+                <span class="help-badge" data-tip="Нужен только для кнопки BeamMP внизу слева. Обычно лежит в %LOCALAPPDATA%\BeamMP-Launcher\.">?</span>
+              </label>
               <div class="input-with-btn">
                 <input type="text" id="cfgBeammpExe" placeholder="C:\Users\...\BeamMP-Launcher\BeamMP-Launcher.exe" />
                 <button class="btn btn-secondary btn-sm" id="btnPickBeammpExe">Выбрать…</button>
@@ -217,7 +232,10 @@
             </div>
 
             <div class="field">
-              <label>Аргументы запуска (для прямого .exe)</label>
+              <label class="label-with-tip">
+                <span>Аргументы запуска (для прямого .exe)</span>
+                <span class="help-badge" data-tip="-gfx dx11 / -gfx vulkan — выбор графики. -safe — безопасный запуск без модов для проверки. -nouserpath — использовать папку игры вместо AppData.">?</span>
+              </label>
               <input type="text" id="cfgLaunchArgs" placeholder="напр. -gfx dx11 -nouserpath" />
               <div class="mini-chips">
                 <button class="mini-chip" data-arg="-gfx dx11">-gfx dx11</button>
@@ -231,7 +249,10 @@
           <!-- Appearance / Neon / Gradient / Transparency -->
           <div class="card settings-card">
             <div class="card-head">
-              <h2>Оформление и неон</h2>
+              <div class="label-with-tip">
+                <h2>Оформление и неон</h2>
+                <span class="help-badge" data-tip="Все изменения применяются сразу для превью. Чтобы сохранить их после перезапуска — нажмите «Сохранить всё» вверху справа.">?</span>
+              </div>
               <button class="btn btn-secondary btn-sm" id="btnResetTheme">Сброс</button>
             </div>
 

@@ -248,67 +248,141 @@ fn detect_user_dir_from_exe(exe_path: &str) -> Option<String> {
     None
 }
 
+fn find_user_dir_inside(base: &Path) -> Option<String> {
+    if !base.exists() {
+        return None;
+    }
+    // Modern BeamNG (0.35+) uses "current" inside BeamNG.drive
+    let current = base.join("current");
+    if current.exists() && (current.join("mods").exists() || current.join("settings").exists()) {
+        return Some(current.to_string_lossy().to_string());
+    }
+    if let Ok(entries) = fs::read_dir(base) {
+        let mut versions: Vec<String> = entries
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) && n.contains('.'))
+            .collect();
+        // Sort numerically (0.38 > 0.35 > 0.9)
+        versions.sort_by(|a, b| {
+            let pa: Vec<u32> = a.split('.').filter_map(|s| s.parse().ok()).collect();
+            let pb: Vec<u32> = b.split('.').filter_map(|s| s.parse().ok()).collect();
+            pb.cmp(&pa).then_with(|| b.cmp(a))
+        });
+        for v in versions {
+            let cand = base.join(&v);
+            if cand.join("mods").exists() || cand.join("settings").exists() {
+                return Some(cand.to_string_lossy().to_string());
+            }
+        }
+    }
+    if current.exists() {
+        return Some(current.to_string_lossy().to_string());
+    }
+    if base.join("mods").exists() {
+        return Some(base.to_string_lossy().to_string());
+    }
+    None
+}
+
 pub fn detect_beamng_user_dir() -> String {
-    // 1. Check next to detected game exe (portable / standalone / custom startup.ini)
+    // 1. Check standard BeamNG userfolders in AppData (covers Steam & non-Steam!)
+    let mut bases = Vec::new();
+    if let Some(local) = dirs::data_local_dir() {
+        // BeamNG 0.35+: %LOCALAPPDATA%\BeamNG\BeamNG.drive\current
+        bases.push(local.join("BeamNG").join("BeamNG.drive"));
+        // Classic: %LOCALAPPDATA%\BeamNG.drive\0.3x or \current
+        bases.push(local.join("BeamNG.drive"));
+    }
+    if let Some(roaming) = dirs::config_dir() {
+        bases.push(roaming.join("BeamNG").join("BeamNG.drive"));
+        bases.push(roaming.join("BeamNG.drive"));
+    }
+    if let Some(docs) = dirs::document_dir() {
+        bases.push(docs.join("BeamNG.drive"));
+        bases.push(docs.join("BeamNG").join("BeamNG.drive"));
+    }
+    if let Some(home) = dirs::home_dir() {
+        bases.push(home.join("BeamNG.drive"));
+    }
+
+    for base in &bases {
+        if let Some(found) = find_user_dir_inside(base) {
+            return normalize_user_dir(&found);
+        }
+    }
+
+    // 2. Check next to detected game exe (portable / standalone / custom startup.ini)
     let exe = detect_beamng_exe();
     if let Some(from_exe) = detect_user_dir_from_exe(&exe) {
         return normalize_user_dir(&from_exe);
     }
 
-    // 2. Standard BeamNG user folders (%LOCALAPPDATA%\BeamNG.drive\<ver>, Documents, etc.)
-    let mut candidates = Vec::new();
-    if let Some(local) = dirs::data_local_dir() {
-        candidates.push(local.join("BeamNG.drive"));
-    }
-    if let Some(docs) = dirs::document_dir() {
-        candidates.push(docs.join("BeamNG.drive"));
-    }
-    if let Some(home) = dirs::home_dir() {
-        candidates.push(home.join("BeamNG.drive"));
-    }
-
-    for base in candidates {
-        if !base.exists() {
-            continue;
-        }
-        if let Ok(entries) = fs::read_dir(&base) {
-            let mut versions: Vec<String> = entries
-                .filter_map(|e| e.ok())
-                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
-                .map(|e| e.file_name().to_string_lossy().to_string())
-                .filter(|n| n.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) && n.contains('.'))
-                .collect();
-            versions.sort_by(|a, b| b.cmp(a));
-            if let Some(v) = versions.first() {
-                return base.join(v).to_string_lossy().to_string();
-            }
-            if base.join("mods").exists() {
-                return base.to_string_lossy().to_string();
-            }
-        }
-    }
     String::new()
 }
 
-pub fn detect_beamng_exe() -> String {
-    let candidates = [
-        r"C:\Program Files (x86)\Steam\steamapps\common\BeamNG.drive\BeamNG.drive.exe",
-        r"C:\Program Files\Steam\steamapps\common\BeamNG.drive\BeamNG.drive.exe",
-        r"D:\SteamLibrary\steamapps\common\BeamNG.drive\BeamNG.drive.exe",
-        r"E:\SteamLibrary\steamapps\common\BeamNG.drive\BeamNG.drive.exe",
-        r"F:\SteamLibrary\steamapps\common\BeamNG.drive\BeamNG.drive.exe",
-        r"C:\Games\BeamNG.drive\BeamNG.drive.exe",
-        r"D:\Games\BeamNG.drive\BeamNG.drive.exe",
-        r"E:\Games\BeamNG.drive\BeamNG.drive.exe",
-        r"C:\Games\BeamNG.drive\Bin64\BeamNG.drive.x64.exe",
-        r"D:\Games\BeamNG.drive\Bin64\BeamNG.drive.x64.exe",
-        r"E:\Games\BeamNG.drive\Bin64\BeamNG.drive.x64.exe",
-        r"D:\BeamNG.drive\BeamNG.drive.exe",
-        r"E:\BeamNG.drive\BeamNG.drive.exe",
+fn steam_library_paths() -> Vec<PathBuf> {
+    let mut libs = Vec::new();
+    let vdf_candidates = [
+        r"C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf",
+        r"C:\Program Files\Steam\steamapps\libraryfolders.vdf",
+        r"D:\Steam\steamapps\libraryfolders.vdf",
+        r"E:\Steam\steamapps\libraryfolders.vdf",
     ];
-    for c in candidates {
-        if Path::new(c).exists() {
-            return c.to_string();
+    for vdf in vdf_candidates {
+        let p = Path::new(vdf);
+        if !p.exists() {
+            continue;
+        }
+        if let Ok(content) = fs::read_to_string(p) {
+            for line in content.lines() {
+                let t = line.trim();
+                if t.starts_with("\"path\"") {
+                    if let Some(rest) = t.strip_prefix("\"path\"") {
+                        let val = rest.trim().trim_matches('"').replace("\\\\", "\\");
+                        if !val.is_empty() {
+                            libs.push(PathBuf::from(val));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    libs
+}
+
+pub fn detect_beamng_exe() -> String {
+    // 1. Dynamic Steam library folders from libraryfolders.vdf
+    for lib in steam_library_paths() {
+        for rel in [
+            r"steamapps\common\BeamNG.drive\BeamNG.drive.exe",
+            r"steamapps\common\BeamNG.drive\Bin64\BeamNG.drive.x64.exe",
+        ] {
+            let p = lib.join(rel);
+            if p.exists() {
+                return p.to_string_lossy().to_string();
+            }
+        }
+    }
+
+    // 2. Common Steam & non-Steam/standalone locations across drives C..G
+    for drive in ['C', 'D', 'E', 'F', 'G'] {
+        for rel in [
+            r"Program Files (x86)\Steam\steamapps\common\BeamNG.drive\BeamNG.drive.exe",
+            r"Program Files\Steam\steamapps\common\BeamNG.drive\BeamNG.drive.exe",
+            r"SteamLibrary\steamapps\common\BeamNG.drive\BeamNG.drive.exe",
+            r"Games\BeamNG.drive\BeamNG.drive.exe",
+            r"Games\BeamNG.drive\Bin64\BeamNG.drive.x64.exe",
+            r"Games\BeamNG drive\BeamNG.drive.exe",
+            r"BeamNG.drive\BeamNG.drive.exe",
+            r"BeamNG.drive\Bin64\BeamNG.drive.x64.exe",
+            r"BeamNG\BeamNG.drive.exe",
+        ] {
+            let p = PathBuf::from(format!(r"{}:\{}", drive, rel));
+            if p.exists() {
+                return p.to_string_lossy().to_string();
+            }
         }
     }
     String::new()
