@@ -86,7 +86,10 @@ function parseResourceList(html) {
     const id = idMatch ? idMatch[1] : null;
     if (!id) continue;
 
-    const titleMatch = block.match(/<h3 class="title">[\s\S]*?<a[^>]+href="(resources\/[^"]+)"[^>]*>([\s\S]*?)<\/a>(?:\s*<span class="version">([\s\S]*?)<\/span>)?/);
+    const h3Match = block.match(/<h3 class="title">([\s\S]*?)<\/h3>/);
+    const titleMatch = h3Match
+      ? h3Match[1].match(/<a\s+[^>]*href="(resources\/[^/"?]+\.\d+\/)"[^>]*>([\s\S]*?)<\/a>(?:\s*<span class="version">([\s\S]*?)<\/span>)?/)
+      : null;
     if (!titleMatch) continue;
 
     const pathSlug = titleMatch[1];

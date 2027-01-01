@@ -107,8 +107,10 @@ static DETAIL_CACHE: Lazy<Mutex<HashMap<String, (Instant, ResourceDetail)>>> =
 static RE_ITEM: Lazy<Regex> =
     Lazy::new(|| Regex::new(r#"(?s)<li class="resourceListItem.*?</li>"#).unwrap());
 static RE_ID: Lazy<Regex> = Lazy::new(|| Regex::new(r#"id="resource-(\d+)""#).unwrap());
-static RE_TITLE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r#"(?s)<h3 class="title">.*?<a[^>]+href="(resources/[^"]+)"[^>]*>(.*?)</a>(?:\s*<span class="version">(.*?)</span>)?"#).unwrap()
+static RE_H3_TITLE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r#"(?s)<h3 class="title">(.*?)</h3>"#).unwrap());
+static RE_MOD_LINK: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r#"(?s)<a\s+[^>]*href="(resources/[^/"?]+\.\d+/)"[^>]*>(.*?)</a>(?:\s*<span class="version">(.*?)</span>)?"#).unwrap()
 });
 static RE_ICON: Lazy<Regex> =
     Lazy::new(|| Regex::new(r#"class="resourceIcon"[^>]*><img[^>]+src="([^"]+)""#).unwrap());
@@ -215,7 +217,11 @@ fn parse_resource_list(html: &str) -> (Vec<ResourceItem>, usize) {
             Some(v) => v.as_str().to_string(),
             None => continue,
         };
-        let title_cap = match RE_TITLE.captures(block) {
+        let h3_inner = match RE_H3_TITLE.captures(block).and_then(|c| c.get(1)) {
+            Some(v) => v.as_str(),
+            None => continue,
+        };
+        let title_cap = match RE_MOD_LINK.captures(h3_inner) {
             Some(c) => c,
             None => continue,
         };
