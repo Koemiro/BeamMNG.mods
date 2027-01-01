@@ -14,7 +14,7 @@
       <div class="titlebar-brand">
         <img src="logo.png" alt="" class="titlebar-icon" />
         <span class="titlebar-name">BeamMNG.Mods</span>
-        <span class="titlebar-ver">V1.4</span>
+        <span class="titlebar-ver">V1.5</span>
       </div>
       <div class="titlebar-controls">
         <button class="win-btn win-btn-gh" id="btnOpenGitHub" title="Открыть GitHub проекта">GitHub ↗</button>
@@ -122,6 +122,7 @@
           </div>
           <div class="actions-row">
             <input type="text" id="installedFilter" class="input-sm" placeholder="Фильтр по названию…" />
+            <button class="btn btn-secondary" id="btnCheckModUpdates">Проверить обновления</button>
             <button class="btn btn-secondary" id="btnOpenMods">Открыть папку mods</button>
             <button class="btn btn-secondary" id="btnRefreshInstalled">Обновить</button>
           </div>
@@ -184,7 +185,7 @@
         <header class="topbar">
           <div>
             <h1>Настройки</h1>
-            <div class="muted">Простая настройка путей (Steam и без Steam), неоновый контур, градиент и прозрачность</div>
+            <div class="muted">Простая настройка путей, неоновый контур, градиент и прозрачность</div>
           </div>
           <div class="actions-row">
             <button class="btn btn-primary" id="btnSaveConfig">Сохранить всё</button>
@@ -216,11 +217,11 @@
             <div class="field">
               <label class="label-with-tip">
                 <span>Режим запуска</span>
-                <span class="help-badge" data-tip="Выберите Steam для лицензии через steam://rungameid/284160, или «Прямой .exe» для standalone/portable/пиратской версии без Steam.">?</span>
+                <span class="help-badge" data-tip="Выберите Steam (steam://rungameid/284160) или «Прямой .exe» для запуска BeamNG.drive.exe напрямую с аргументами.">?</span>
               </label>
               <div class="seg-group" id="launchModeGroup">
                 <button class="seg-btn active" data-mode="steam">Steam</button>
-                <button class="seg-btn" data-mode="exe">Прямой .exe (без Steam / portable)</button>
+                <button class="seg-btn" data-mode="exe">Прямой .exe</button>
               </div>
             </div>
 
@@ -346,7 +347,7 @@
               <button class="btn btn-primary" id="btnCheckUpdates">Проверить обновления</button>
               <button class="btn btn-secondary" id="btnOpenGitHubSettings">GitHub проекта ↗</button>
             </div>
-            <div class="muted" id="updateStatusText" style="margin-top:4px">Текущая версия: V1.4</div>
+            <div class="muted" id="updateStatusText" style="margin-top:4px">Текущая версия: V1.5</div>
           </div>
         </div>
       </section>

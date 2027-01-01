@@ -37,6 +37,7 @@ const state = {
   dlTimer: null,
   launchMode: 'steam',
   theme: { ...DEFAULT_THEME },
+  modUpdates: new Map(), // filename -> ModUpdateItem
 };
 
 function applyTheme(theme) {
@@ -411,7 +412,12 @@ function renderInstalledList() {
     return;
   }
 
-  list.innerHTML = filtered.map(m => `
+  list.innerHTML = filtered.map(m => {
+    const upd = state.modUpdates.get(m.filename);
+    const updBtn = upd
+      ? `<button class="btn btn-primary btn-sm" data-update-slug="${escapeHtml(upd.slug)}" data-update-file="${escapeHtml(m.filename)}" title="Доступна версия ${escapeHtml(upd.latestVersion)}">Обновить → v${escapeHtml(upd.latestVersion)}</button>`
+      : '';
+    return `
     <div class="list-row ${m.enabled ? '' : 'disabled'}">
       <label class="switch" title="${m.enabled ? 'Выключить' : 'Включить'}">
         <input type="checkbox" ${m.enabled ? 'checked' : ''} data-toggle="${escapeHtml(m.filename)}" />
@@ -422,10 +428,25 @@ function renderInstalledList() {
         <div class="row-title">${escapeHtml(m.title)}</div>
         <div class="row-sub">${escapeHtml(m.filename)} · ${formatBytes(m.size)}${m.author ? ` · ${escapeHtml(m.author)}` : ''}${m.version ? ` · v${escapeHtml(m.version)}` : ''}</div>
       </div>
+      ${updBtn}
       ${m.sourceUrl ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(m.sourceUrl)}" target="_blank" rel="noopener">↗</a>` : ''}
       <button class="btn btn-danger btn-sm" data-delete="${escapeHtml(m.filename)}">Удалить</button>
     </div>
-  `).join('');
+  `;
+  }).join('');
+
+  list.querySelectorAll('[data-update-slug]').forEach(el => {
+    el.addEventListener('click', async () => {
+      const slug = el.dataset.updateSlug;
+      const fname = el.dataset.updateFile;
+      el.disabled = true;
+      el.textContent = 'Загрузка…';
+      await installMod(slug);
+      state.modUpdates.delete(fname);
+      if (window.syncModUpdatesButton) window.syncModUpdatesButton();
+      renderInstalledList();
+    });
+  });
 
   list.querySelectorAll('[data-toggle]').forEach(el => {
     el.addEventListener('change', async () => {
@@ -596,6 +617,63 @@ function bindEvents() {
   $('#installedFilter').addEventListener('input', renderInstalledList);
   $('#btnRefreshInstalled').addEventListener('click', loadInstalled);
   $('#btnOpenMods').addEventListener('click', () => api('/api/open-folder', { method: 'POST', body: JSON.stringify({ target: 'mods' }) }).catch(e => toast(e.message, 'err')));
+
+  const syncModUpdatesButton = () => {
+    const btn = $('#btnCheckModUpdates');
+    if (!btn) return;
+    const count = state.modUpdates.size;
+    if (count > 0) {
+      btn.textContent = `Установить обновления (${count})`;
+      btn.classList.remove('btn-secondary');
+      btn.classList.add('btn-primary');
+    } else {
+      btn.textContent = 'Проверить обновления';
+      btn.classList.remove('btn-primary');
+      btn.classList.add('btn-secondary');
+    }
+  };
+  window.syncModUpdatesButton = syncModUpdatesButton;
+
+  $('#btnCheckModUpdates').addEventListener('click', async () => {
+    const btn = $('#btnCheckModUpdates');
+    // If updates were already found, this button becomes "Install updates (N)"
+    if (state.modUpdates.size > 0) {
+      const pending = [...state.modUpdates.values()];
+      btn.disabled = true;
+      btn.textContent = 'Запуск загрузок…';
+      for (const u of pending) {
+        await installMod(u.slug);
+        state.modUpdates.delete(u.filename);
+      }
+      btn.disabled = false;
+      syncModUpdatesButton();
+      renderInstalledList();
+      toast(`Запущено обновление модов: ${pending.length}`, 'ok');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Проверка…';
+    try {
+      const res = await api('/api/installed/check-updates', { method: 'POST' });
+      state.modUpdates.clear();
+      for (const u of (res.updates || [])) {
+        state.modUpdates.set(u.filename, u);
+      }
+      syncModUpdatesButton();
+      renderInstalledList();
+      if (state.modUpdates.size > 0) {
+        toast(`Найдено обновлений: ${state.modUpdates.size}`, 'ok');
+      } else {
+        toast(`Все моды актуальны (проверено: ${res.checked}${res.skipped ? `, без ссылки: ${res.skipped}` : ''})`, 'ok');
+      }
+    } catch (err) {
+      toast(`Ошибка проверки модов: ${err.message}`, 'err');
+      syncModUpdatesButton();
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   $('#btnCreateProfile').addEventListener('click', async () => {
     const name = $('#newProfileName').value.trim();

@@ -881,6 +881,69 @@ pub fn open_github() {
     let _ = cmd.spawn();
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModUpdateItem {
+    pub filename: String,
+    pub title: String,
+    pub slug: String,
+    pub current_version: String,
+    pub latest_version: String,
+    pub file_size: String,
+    pub has_update: bool,
+}
+
+pub fn check_installed_mod_updates() -> serde_json::Value {
+    let installed = list_installed_mods();
+    let mut updates: Vec<ModUpdateItem> = Vec::new();
+    let mut checked = 0usize;
+    let mut skipped = 0usize;
+    let mut errors = 0usize;
+
+    for m in installed.mods {
+        if m.source_url.is_empty() || !m.source_url.contains("beamng.com/resources/") {
+            skipped += 1;
+            continue;
+        }
+        let slug = match m.source_url.find("resources/") {
+            Some(pos) => m.source_url[pos..].to_string(),
+            None => {
+                skipped += 1;
+                continue;
+            }
+        };
+        checked += 1;
+        match crate::beamng::get_resource_detail(&slug) {
+            Ok(detail) => {
+                let cur = m.version.trim().to_string();
+                let lat = detail.version.trim().to_string();
+                let has_update = !lat.is_empty() && lat != cur;
+                if has_update {
+                    updates.push(ModUpdateItem {
+                        filename: m.filename,
+                        title: m.title,
+                        slug: detail.slug,
+                        current_version: cur,
+                        latest_version: lat,
+                        file_size: detail.file_size,
+                        has_update: true,
+                    });
+                }
+            }
+            Err(_) => {
+                errors += 1;
+            }
+        }
+    }
+
+    serde_json::json!({
+        "checked": checked,
+        "skipped": skipped,
+        "errors": errors,
+        "updates": updates,
+    })
+}
+
 pub fn launch_game(mode: Option<&str>) -> Result<serde_json::Value, String> {
     let cfg = get_config();
     let extra_args: Vec<&str> = cfg

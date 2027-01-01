@@ -258,6 +258,9 @@ fn handle_request(mut req: Request) {
                 Err(e) => send_error(req, 400, e),
             }
         }
+        (Method::Post, "/api/installed/check-updates") => {
+            send_json(req, 200, &mod_manager::check_installed_mod_updates());
+        }
         (Method::Get, "/api/profiles") => send_json(req, 200, &mod_manager::list_profiles()),
         (Method::Post, "/api/profiles") => {
             let body = read_json_body(&mut req);

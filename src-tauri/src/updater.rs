@@ -171,6 +171,10 @@ pub fn start_self_update(download_url: String, target_version: String) -> Result
                 .parent()
                 .ok_or_else(|| "Не найдена папка программы".to_string())?;
             let new_exe = exe_dir.join("BeamMNG.Mods.new.exe");
+            // Ensure target folder is writable before downloading ~10 MB
+            File::create(&new_exe)
+                .map_err(|_| "Нет прав на запись в папку программы. Перенесите BeamMNG.Mods.exe из Program Files в обычную папку.".to_string())?;
+            let _ = fs::remove_file(&new_exe);
 
             let agent = ureq::AgentBuilder::new()
                 .timeout(Duration::from_secs(300))

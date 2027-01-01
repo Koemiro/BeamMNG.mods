@@ -1,6 +1,6 @@
 {
   "name": "beammng-mods",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "BeamMNG.Mods — local Mod Organizer client for BeamNG.drive with online repository browser, auto-installer, profiles, conflict scanner, and launcher.",
   "main": "src/server.js",
